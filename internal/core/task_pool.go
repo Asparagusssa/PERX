@@ -65,7 +65,7 @@ func (tp *TaskPool) GetTasks() []*Task {
 
 	out := make([]*Task, 0, len(tp.tasks))
 	for _, t := range tp.tasks {
-		copyTask := t.Snapshot()
+		copyTask := t.Copy()
 		cp := copyTask
 		out = append(out, &cp)
 	}

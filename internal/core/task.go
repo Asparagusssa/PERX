@@ -30,8 +30,8 @@ type Task struct {
 	Result           float64    `json:"result"`
 }
 
-// Snapshot делаю копию задачи чтобы избежать гонки
-func (t *Task) Snapshot() Task {
+// Copy делает копию задачи чтобы избежать гонки
+func (t *Task) Copy() Task {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 

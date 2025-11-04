@@ -10,21 +10,27 @@ import (
 	"time"
 )
 
+const (
+	ERR_METHOD_NOT_ALLOWED = "метод недоступен"
+	ERR_BAD_REQUEST        = "входные параметры запроса имеют ошибки"
+	ERR_WRONG_DATA         = "некорректные параметры"
+)
+
 type Server struct {
-	pool *core.TaskPool
+	Pool *core.TaskPool
 }
 
 func NewServer(cfg config.ServerConfigInterface) *Server {
 	pool := core.NewTaskPool(cfg.GetMaxWorkers())
 	pool.Run()
-	return &Server{pool: pool}
+	return &Server{Pool: pool}
 }
 
 func (s *Server) Start() error {
-	http.HandleFunc("/tasks/add", s.handleAddTask)
-	http.HandleFunc("/tasks", s.handleGetTasks)
+	http.HandleFunc("/tasks/add", s.HandleAddTask)
+	http.HandleFunc("/tasks", s.HandleGetTasks)
 
-	fmt.Println("Server running on localhost:8000")
+	fmt.Println("server running on localhost:8000")
 	if err := http.ListenAndServe(":8000", nil); err != nil {
 		return err
 	}
@@ -40,20 +46,20 @@ type addTaskDTO struct {
 	TTL           float64 `json:"ttl"`
 }
 
-func (s *Server) handleAddTask(w http.ResponseWriter, r *http.Request) {
+func (s *Server) HandleAddTask(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "метод недоступен", http.StatusMethodNotAllowed)
+		http.Error(w, ERR_METHOD_NOT_ALLOWED, http.StatusMethodNotAllowed)
 		return
 	}
 
 	var req addTaskDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "входные параметры запроса имеют ошибки", http.StatusBadRequest)
+		http.Error(w, ERR_BAD_REQUEST, http.StatusBadRequest)
 		return
 	}
 
 	if req.CountElements <= 0 || req.Interval <= 0 || req.TTL < 0 {
-		http.Error(w, "некорректные параметры", http.StatusBadRequest)
+		http.Error(w, ERR_WRONG_DATA, http.StatusBadRequest)
 		return
 	}
 
@@ -68,10 +74,10 @@ func (s *Server) handleAddTask(w http.ResponseWriter, r *http.Request) {
 		Status:        core.StatusQueued,
 	}
 
-	go s.pool.AddTask(task)
+	go s.Pool.AddTask(task)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode("Задача поставлена в очередь")
+	json.NewEncoder(w).Encode("задача поставлена в очередь")
 }
 
 type GetTaskResponse struct {
@@ -89,13 +95,13 @@ type GetTaskResponse struct {
 	FinishedAt       *time.Time      `json:"finished_at"`
 }
 
-func (s *Server) handleGetTasks(w http.ResponseWriter, r *http.Request) {
+func (s *Server) HandleGetTasks(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		http.Error(w, ERR_METHOD_NOT_ALLOWED, http.StatusMethodNotAllowed)
 		return
 	}
 
-	tasks := s.pool.GetTasks()
+	tasks := s.Pool.GetTasks()
 	response := make([]GetTaskResponse, 0, len(tasks))
 
 	for i, t := range tasks {
